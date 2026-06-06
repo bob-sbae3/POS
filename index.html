@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supermarket POS - Web Edition</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --primary-color: #2196F3;
+            --success-color: #4CAF50;
+            --danger-color: #f44336;
+            --warning-color: #FFC107;
+            --dark-bg: #2c3e50;
+            --text-main: #333;
+            --white: #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+
+        body { background-color: var(--bg-color); color: var(--text-main); height: 100vh; display: flex; flex-direction: column; }
+
+        header { background-color: var(--dark-bg); color: var(--white); padding: 0.5rem 2rem; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+
+        .main-container { display: grid; grid-template-columns: 1fr 400px; gap: 1rem; padding: 1rem; flex-grow: 1; overflow: hidden; }
+
+        /* Product Section */
+        .product-section { background: var(--white); border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); display: flex; flex-direction: column; overflow: hidden; }
+        .section-header { padding: 1rem; border-bottom: 1px solid #eee; background: #fafafa; display: flex; justify-content: space-between; align-items: center; }
+        .search-bar { padding: 0.5rem; width: 300px; border: 1px solid #ddd; border-radius: 4px; }
+
+        .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; padding: 1rem; overflow-y: auto; }
+        .product-card { border: 1px solid #eee; border-radius: 8px; padding: 1rem; text-align: center; transition: transform 0.2s, box-shadow 0.2s; cursor: pointer; background: var(--white); position: relative; }
+        .product-card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); border-color: var(--primary-color); }
+        .product-card h3 { font-size: 1rem; margin-bottom: 0.5rem; color: var(--dark-bg); }
+        .product-card .price { font-weight: bold; color: var(--success-color); font-size: 1.1rem; }
+        .product-card .stock { font-size: 0.8rem; color: #777; margin-top: 0.5rem; }
+        .product-card .barcode-label { font-family: monospace; font-size: 0.75rem; background: #eee; padding: 2px 5px; border-radius: 3px; display: inline-block; margin-top: 5px; }
+
+        .card-actions {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            display: flex;
+            gap: 5px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .product-card:hover .card-actions { opacity: 1; }
+        .action-btn { background: rgba(255,255,255,0.9); border: 1px solid #ddd; border-radius: 4px; cursor: pointer; padding: 2px 5px; font-size: 0.8rem; }
+        .action-btn:hover { background: #eee; }
+
+        /* Cart Section */
+        .cart-section { background: var(--white); border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); display: flex; flex-direction: column; }
+        .cart-items { flex-grow: 1; overflow-y: auto; padding: 0; }
+        .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; border-bottom: 1px solid #eee; }
+        .cart-item:hover { background-color: #f9f9f9; }
+        .cart-item-info h4 { font-size: 0.9rem; }
+        .cart-item-info p { font-size: 0.8rem; color: #666; }
+        .cart-item-actions { display: flex; align-items: center; gap: 10px; }
+        .cart-item-actions button { background: none; border: none; cursor: pointer; color: var(--danger-color); font-weight: bold; padding: 5px; }
+
+        /* Summary Section */
+        .summary-panel { padding: 1.5rem; border-top: 2px solid #eee; background: #fafafa; }
+        .summary-row { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .total-row { font-size: 1.5rem; font-weight: bold; margin-top: 1rem; border-top: 1px solid #ddd; padding-top: 1rem; color: var(--dark-bg); }
+
+        .btn { border: none; padding: 0.8rem 1.5rem; border-radius: 4px; cursor: pointer; font-weight: bold; text-transform: uppercase; transition: opacity 0.2s; width: 100%; margin-top: 10px; }
+        .btn:hover { opacity: 0.9; }
+        .btn-checkout { background-color: var(--primary-color); color: white; }
+        .btn-clear { background-color: var(--warning-color); color: #000; }
+        .btn-inventory { background-color: transparent; border: 1px solid var(--white); color: var(--white); width: auto; margin: 0; padding: 0.5rem 1rem; }
+
+        /* Scanner Styles */
+        .scanner-area {
+            background: #eef2f3;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            border: 2px dashed var(--primary-color);
+            text-align: center;
+        }
+        .scanner-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 1.2rem;
+        }
+
+        /* Modal Styles */
+        .modal-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.7); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal { background: white; padding: 2rem; border-radius: 8px; width: 400px; max-width: 90%; }
+        .receipt { font-family: 'Courier New', Courier, monospace; background: #fff; padding: 20px; border: 1px dashed #ccc; margin-top: 20px; font-size: 0.9rem; line-height: 1.4; white-space: pre-wrap; }
+
+        input[type="number"] { padding: 8px; width: 100%; border: 1px solid #ddd; border-radius: 4px; font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Supermarket POS System</h1>
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <button class="btn btn-inventory" onclick="openInventoryModal()">+ Add New Item</button>
+            <div id="date-time"></div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Left: Product Catalog -->
+        <div class="product-section">
+            <div class="section-header">
+                <h2>Catalog</h2>
+                <input type="text" id="search-input" class="search-bar" placeholder="Search products..." onkeyup="filterProducts()">
+            </div>
+            <div id="product-grid" class="product-grid">
+                <!-- Products injected by JS -->
+            </div>
+        </div>
+
+        <!-- Right: Cart & Summary -->
+        <div class="cart-section">
+            <div class="section-header">
+                <h2>Current Order</h2>
+            </div>
+            
+            <!-- Virtual Scanner Area -->
+            <div style="padding: 1rem 1rem 0 1rem;">
+                <div class="scanner-area" id="scanner-zone">
+                    <p style="font-size: 0.8rem; margin-bottom: 5px; color: var(--primary-color); font-weight: bold;">BARCODE SCANNER</p>
+                    <input type="text" id="scanner-field" class="scanner-input" placeholder="Scan Barcode..." autocomplete="off">
+                </div>
+            </div>
+
+            <div id="cart-items" class="cart-items">
+                <!-- Cart items injected by JS -->
+            </div>
+            <div class="summary-panel">
+                <div class="summary-row">
+                    <span>Subtotal:</span>
+                    <span id="summary-subtotal">$0.00</span>
+                </div>
+                <div class="summary-row">
+                    <span>Tax (8%):</span>
+                    <span id="summary-tax">$0.00</span>
+                </div>
+                <div class="total-row summary-row">
+                    <span>Total:</span>
+                    <span id="summary-total">$0.00</span>
+                </div>
+                <button class="btn btn-checkout" onclick="openPaymentModal()">Proceed to Checkout</button>
+                <button class="btn btn-clear" onclick="clearCart()">Clear Cart</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Modal -->
+    <div id="payment-modal" class="modal-overlay">
+        <div class="modal">
+            <h2 id="modal-total-display">Total: $0.00</h2>
+            <div style="margin: 20px 0;">
+                <label>Amount Received:</label>
+                <input type="number" id="cash-received" placeholder="0.00" step="0.01">
+            </div>
+            <button class="btn btn-checkout" onclick="processPayment()">Confirm Payment</button>
+            <button class="btn" style="background:#ccc;" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Inventory/New Item Modal -->
+    <div id="inventory-modal" class="modal-overlay">
+        <div class="modal">
+            <h2>Add New Product</h2>
+            <div style="margin: 15px 0;">
+                <label>Barcode / ID:</label>
+                <input type="text" id="new-p-id" placeholder="e.g. P013" class="scanner-input" style="font-size: 1rem; margin-bottom: 10px;">
+                
+                <label>Product Name:</label>
+                <input type="text" id="new-p-name" placeholder="Milk (2L)" class="scanner-input" style="font-size: 1rem; margin-bottom: 10px;">
+                
+                <label>Price ($):</label>
+                <input type="number" id="new-p-price" placeholder="0.00" step="0.01" class="scanner-input" style="font-size: 1rem; margin-bottom: 10px;">
+                
+                <label>Initial Stock:</label>
+                <input type="number" id="new-p-stock" placeholder="100" class="scanner-input" style="font-size: 1rem;">
+            </div>
+            <button class="btn btn-success" style="background: var(--success-color); color: white;" onclick="addNewProduct()">Save to Inventory</button>
+            <button class="btn" style="background:#ccc;" onclick="closeInventoryModal()">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Receipt Modal -->
+    <div id="receipt-modal" class="modal-overlay">
+        <div class="modal" style="width: 500px;">
+            <h2>Transaction Complete</h2>
+            <div id="receipt-content" class="receipt"></div>
+            <button class="btn btn-checkout" onclick="finishTransaction()">New Order</button>
+        </div>
+    </div>
+
+    <script>
+        // Database Simulation
+        const defaultProducts = [
+            { id: "P001", name: "Milk (1L)", price: 3.50, stock: 50 },
+            { id: "P002", name: "Bread (Loaf)", price: 2.80, stock: 40 },
+            { id: "P003", name: "Eggs (Dozen)", price: 4.20, stock: 30 },
+            { id: "P004", name: "Apples (1kg)", price: 2.00, stock: 60 },
+            { id: "P005", name: "Chicken (500g)", price: 7.99, stock: 25 },
+            { id: "P006", name: "Rice (5kg)", price: 12.50, stock: 20 },
+            { id: "P007", name: "Pasta (500g)", price: 1.80, stock: 70 },
+            { id: "P008", name: "Tomato Sauce", price: 2.10, stock: 55 },
+            { id: "P009", name: "Cheese (200g)", price: 5.00, stock: 35 },
+            { id: "P010", name: "Yogurt (500g)", price: 3.00, stock: 45 },
+            { id: "P011", name: "Juice (1L)", price: 4.00, stock: 30 },
+            { id: "P012", name: "Coffee (250g)", price: 8.50, stock: 20 }
+        ];
+
+        // Load from LocalStorage or use defaults
+        let products = JSON.parse(localStorage.getItem('pos_inventory')) || defaultProducts;
+
+        let cart = [];
+        const taxRate = 0.08;
+
+        function saveInventory() {
+            localStorage.setItem('pos_inventory', JSON.stringify(products));
+        }
+
+        // Initialization
+        function init() {
+            renderProducts();
+            updateDateTime();
+            setupScanner();
+            setInterval(updateDateTime, 1000);
+        }
+
+        function setupScanner() {
+            const scannerField = document.getElementById('scanner-field');
+            scannerField.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') {
+                    const code = this.value.toUpperCase().trim();
+                    handleScan(code);
+                    this.value = '';
+                }
+            });
+            // Keep scanner focused unless a modal is open or the user is typing in another input
+            document.addEventListener('click', (e) => {
+                const isModalOpen = Array.from(document.querySelectorAll('.modal-overlay'))
+                                        .some(m => m.style.display === 'flex');
+                if (!isModalOpen && e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') {
+                    scannerField.focus();
+                }
+            });
+        }
+
+        function handleScan(code) {
+            if (!code) return; // Do nothing if the input is empty
+            const product = products.find(p => p.id === code);
+            const zone = document.getElementById('scanner-zone');
+            
+            if (product) {
+                addToCart(code);
+                // Success Flash
+                zone.style.backgroundColor = "#d4edda";
+                setTimeout(() => zone.style.backgroundColor = "#eef2f3", 200);
+            } else {
+                // Error Flash
+                zone.style.backgroundColor = "#f8d7da";
+                setTimeout(() => zone.style.backgroundColor = "#eef2f3", 200);
+            }
+        }
+
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('date-time').innerText = now.toLocaleString();
+        }
+
+        function renderProducts(filter = "") {
+            const grid = document.getElementById('product-grid');
+            grid.innerHTML = "";
+            
+            products.forEach(p => {
+                if (p.name.toLowerCase().includes(filter.toLowerCase())) {
+                    const card = document.createElement('div');
+                    card.className = "product-card";
+                    card.onclick = (e) => { if(e.target.tagName !== 'BUTTON') addToCart(p.id); };
+                    card.innerHTML = `
+                        <div class="card-actions">
+                            <button class="action-btn" title="Edit Product" onclick="event.stopPropagation(); openInventoryModal('${p.id}')">✏️</button>
+                            <button class="action-btn" title="Delete Product" onclick="event.stopPropagation(); deleteProduct('${p.id}')">🗑️</button>
+                        </div>
+                        <h3>${p.name}</h3>
+                        <p class="price">$${p.price.toFixed(2)}</p>
+                        <p class="stock">In Stock: ${p.stock}</p>
+                        <span class="barcode-label">BC: ${p.id}</span>
+                    `;
+                    grid.appendChild(card);
+                }
+            });
+        }
+
+        function filterProducts() {
+            const val = document.getElementById('search-input').value;
+            renderProducts(val);
+        }
+
+        // Cart Logic
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            
+            if (product.stock <= 0) {
+                alert("Out of stock!");
+                return;
+            }
+
+            const existingItem = cart.find(item => item.id === productId);
+            if (existingItem) {
+                existingItem.qty++;
+            } else {
+                cart.push({ ...product, qty: 1 });
+            }
+
+            product.stock--;
+            saveInventory();
+            renderProducts(document.getElementById('search-input').value);
+            renderCart();
+        }
+
+        function removeFromCart(productId) {
+            const index = cart.findIndex(item => item.id === productId);
+            if (index > -1) {
+                const product = products.find(p => p.id === productId);
+                product.stock += cart[index].qty;
+                cart.splice(index, 1);
+                saveInventory();
+            }
+            renderProducts(document.getElementById('search-input').value);
+            renderCart();
+        }
+
+        function clearCart() {
+            if (cart.length === 0) return;
+            cart.forEach(item => {
+                const product = products.find(p => p.id === item.id);
+                product.stock += item.qty;
+            });
+            cart = [];
+            saveInventory();
+            renderProducts(document.getElementById('search-input').value);
+            renderCart();
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cart-items');
+            container.innerHTML = "";
+            
+            let subtotal = 0;
+
+            cart.forEach(item => {
+                const itemTotal = item.price * item.qty;
+                subtotal += itemTotal;
+                
+                const div = document.createElement('div');
+                div.className = "cart-item";
+                div.innerHTML = `
+                    <div class="cart-item-info">
+                        <h4>${item.name}</h4>
+                        <p>${item.qty} x $${item.price.toFixed(2)}</p>
+                    </div>
+                    <div class="cart-item-actions">
+                        <strong>$${itemTotal.toFixed(2)}</strong>
+                        <button onclick="removeFromCart('${item.id}')">×</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+
+            const tax = subtotal * taxRate;
+            const total = subtotal + tax;
+
+            document.getElementById('summary-subtotal').innerText = `$${subtotal.toFixed(2)}`;
+            document.getElementById('summary-tax').innerText = `$${tax.toFixed(2)}`;
+            document.getElementById('summary-total').innerText = `$${total.toFixed(2)}`;
+        }
+
+        // Checkout Logic
+        function openPaymentModal() {
+            if (cart.length === 0) {
+                alert("Cart is empty!");
+                return;
+            }
+            const totalText = document.getElementById('summary-total').innerText;
+            document.getElementById('modal-total-display').innerText = `Total: ${totalText}`;
+            document.getElementById('payment-modal').style.display = 'flex';
+            document.getElementById('cash-received').focus();
+        }
+
+        function closeModal() {
+            document.getElementById('payment-modal').style.display = 'none';
+            document.getElementById('receipt-modal').style.display = 'none';
+        }
+
+        function processPayment() {
+            const total = parseFloat(document.getElementById('summary-total').innerText.replace('$', ''));
+            const received = parseFloat(document.getElementById('cash-received').value);
+
+            if (isNaN(received) || received < total) {
+                alert("Insufficient amount received.");
+                return;
+            }
+
+            const change = received - total;
+            generateReceipt(total, received, change);
+            
+            document.getElementById('payment-modal').style.display = 'none';
+            document.getElementById('receipt-modal').style.display = 'flex';
+        }
+
+        function generateReceipt(total, received, change) {
+            const subtotal = parseFloat(document.getElementById('summary-subtotal').innerText.replace('$', ''));
+            const tax = parseFloat(document.getElementById('summary-tax').innerText.replace('$', ''));
+            
+            let content = `====================================\n`;
+            content += `        SUPERMARKET RECEIPT\n`;
+            content += `====================================\n`;
+            content += `Date: ${new Date().toLocaleString()}\n`;
+            content += `------------------------------------\n`;
+            content += `Items:\n`;
+            
+            cart.forEach(item => {
+                const lineTotal = (item.price * item.qty).toFixed(2);
+                content += `${item.name.padEnd(20)} x${item.qty} $${lineTotal}\n`;
+            });
+
+            content += `------------------------------------\n`;
+            content += `Subtotal:             $${subtotal.toFixed(2)}\n`;
+            content += `Tax (8%):              $${tax.toFixed(2)}\n`;
+            content += `TOTAL:                 $${total.toFixed(2)}\n`;
+            content += `------------------------------------\n`;
+            content += `Received:              $${received.toFixed(2)}\n`;
+            content += `Change:                $${change.toFixed(2)}\n`;
+            content += `====================================\n`;
+            content += `      THANK YOU FOR SHOPPING!\n`;
+            
+            document.getElementById('receipt-content').innerText = content;
+        }
+
+        function finishTransaction() {
+            cart = [];
+            document.getElementById('cash-received').value = "";
+            renderCart();
+            closeModal();
+        }
+
+        // Inventory Logic
+        let editingProductId = null;
+
+        function openInventoryModal(id = null) {
+            editingProductId = id;
+            const modalTitle = document.querySelector('#inventory-modal h2');
+            const saveBtn = document.querySelector('#inventory-modal .btn-success');
+            
+            if (id) {
+                const p = products.find(prod => prod.id === id);
+                document.getElementById('new-p-id').value = p.id;
+                document.getElementById('new-p-id').disabled = true;
+                document.getElementById('new-p-name').value = p.name;
+                document.getElementById('new-p-price').value = p.price;
+                document.getElementById('new-p-stock').value = p.stock;
+                modalTitle.innerText = "Edit Product";
+                saveBtn.innerText = "Update Product";
+            } else {
+                document.getElementById('new-p-id').value = "";
+                document.getElementById('new-p-id').disabled = false;
+                document.getElementById('new-p-name').value = "";
+                document.getElementById('new-p-price').value = "";
+                document.getElementById('new-p-stock').value = "";
+                modalTitle.innerText = "Add New Product";
+                saveBtn.innerText = "Save to Inventory";
+            }
+            document.getElementById('inventory-modal').style.display = 'flex';
+            if (!id) document.getElementById('new-p-id').focus();
+        }
+
+        function closeInventoryModal() {
+            document.getElementById('inventory-modal').style.display = 'none';
+        }
+
+        function deleteProduct(id) {
+            if (confirm(`Are you sure you want to remove ${id} from the catalog?`)) {
+                const index = products.findIndex(p => p.id === id);
+                if (index > -1) {
+                    products.splice(index, 1);
+                    saveInventory();
+                    renderProducts(document.getElementById('search-input').value);
+                }
+            }
+        }
+
+        function addNewProduct() {
+            const id = document.getElementById('new-p-id').value.toUpperCase().trim();
+            const name = document.getElementById('new-p-name').value.trim();
+            const price = parseFloat(document.getElementById('new-p-price').value);
+            const stock = parseInt(document.getElementById('new-p-stock').value);
+
+            if (!id || !name || isNaN(price) || isNaN(stock)) {
+                alert("Please fill in all fields correctly.");
+                return;
+            }
+
+            if (editingProductId) {
+                const index = products.findIndex(p => p.id === editingProductId);
+                products[index] = { id: editingProductId, name, price, stock };
+            } else {
+                const existing = products.find(p => p.id === id);
+                if (existing) {
+                    alert("This Barcode/ID already exists! Use a unique one.");
+                    return;
+                }
+                products.push({ id, name, price, stock });
+            }
+
+            saveInventory();
+            renderProducts(document.getElementById('search-input').value);
+            closeInventoryModal();
+            
+            // Clear inputs
+            document.querySelectorAll('#inventory-modal input').forEach(i => i.value = "");
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
